@@ -1,0 +1,12 @@
+[submodule "Zano"]
+	path = Zano
+	url = https://github.com/hyle-team/zano.git
+[submodule "ios-cmake"]
+	path = ios-cmake
+	url = https://github.com/leetal/ios-cmake
+[submodule "thirdparty/boost/ios/Apple-Boost-BuildScript"]
+	path = thirdparty/boost/ios/Apple-Boost-BuildScript
+	url = git@github.com:faithfracture/Apple-Boost-BuildScript.git
+[submodule "thirdparty/boost/android/Boost-for-Android"]
+	path = thirdparty/boost/android/Boost-for-Android
+	url = git@github.com:moritz-wundke/Boost-for-Android.git

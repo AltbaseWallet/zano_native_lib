@@ -752,13 +752,18 @@ namespace tools
 #define STRINGIZE_DETAIL(x) #x
 #define STRINGIZE(x) STRINGIZE_DETAIL(x)
            
+#if defined(ALTBASE_RELEASE_BINARY)
+#define WALLET_ERROR_SOURCE_LOCATION std::string("native")
+#else
+#define WALLET_ERROR_SOURCE_LOCATION std::string(__FILE__ ":" STRINGIZE(__LINE__))
+#endif
 
 #define THROW_IF_TRUE_WALLET_EX(cond, err_type, ...)                                                       \
 if (cond)                                                                                                  \
 {                                                                                                          \
   exception_handler();                                                                                     \
   LOG_ERROR(#cond << ". THROW EXCEPTION: " << #err_type);                                                  \
-  tools::error::throw_wallet_ex<err_type>(std::string(__FILE__ ":" STRINGIZE(__LINE__)), ## __VA_ARGS__);  \
+  tools::error::throw_wallet_ex<err_type>(WALLET_ERROR_SOURCE_LOCATION, ## __VA_ARGS__);                   \
 }
 
 #define THROW_IF_FALSE_WALLET_EX(cond, err_type, ...)                                                      \
@@ -766,7 +771,7 @@ if (!(cond))                                                                    
 {                                                                                                          \
   exception_handler();                                                                                     \
   LOG_ERROR(#cond << ". THROW EXCEPTION: " << #err_type);                                                  \
-  tools::error::throw_wallet_ex<err_type>(std::string(__FILE__ ":" STRINGIZE(__LINE__)), ## __VA_ARGS__);  \
+  tools::error::throw_wallet_ex<err_type>(WALLET_ERROR_SOURCE_LOCATION, ## __VA_ARGS__);                   \
 }
 
 
@@ -779,7 +784,7 @@ if (!(cond))                                                                    
   std::stringstream ss;                                                                                    \
   ss << std::endl << "[" << error_code << "]" << mess ;                                                                                 \
   LOG_ERROR(#cond << ". THROW EXCEPTION: " << error_code << ss.str());                                                  \
-  tools::error::throw_wallet_ex<tools::error::wallet_error>(std::string(__FILE__ ":" STRINGIZE(__LINE__)), ss.str(), error_code); \
+  tools::error::throw_wallet_ex<tools::error::wallet_error>(WALLET_ERROR_SOURCE_LOCATION, ss.str(), error_code); \
 }
 
 
@@ -790,7 +795,7 @@ if (!(cond))                                                                    
   std::stringstream ss;                                                                                    \
   ss << mes;                                                                                               \
   LOG_ERROR(#cond << ". THROW EXCEPTION: " << #err_type << " : " << ss.str());                             \
-  tools::error::throw_wallet_ex<err_type>(std::string(__FILE__ ":" STRINGIZE(__LINE__)), ss.str(), ## __VA_ARGS__); \
+  tools::error::throw_wallet_ex<err_type>(WALLET_ERROR_SOURCE_LOCATION, ss.str(), ## __VA_ARGS__);          \
 }
 
 
@@ -801,7 +806,7 @@ if (!(cond))                                                                    
     std::stringstream ss;                                                                                                         \
     ss << mess;                                                                                                                   \
     LOG_ERROR(#cond << ". THROW EXCEPTION: wallet_internal_error");                                                               \
-    tools::error::throw_wallet_ex<tools::error::wallet_internal_error>(std::string(__FILE__ ":" STRINGIZE(__LINE__)), ss.str());  \
+    tools::error::throw_wallet_ex<tools::error::wallet_internal_error>(WALLET_ERROR_SOURCE_LOCATION, ss.str());                   \
   }
 
 #define THROW_IF_TRUE_WALLET_INT_ERR_EX_NO_HANDLER(cond, mess)                                                                      \
@@ -810,7 +815,7 @@ if (cond)                                                                       
   std::stringstream ss;                                                                                                         \
   ss << mess;                                                                                                                   \
   LOG_ERROR(#cond << ". THROW EXCEPTION: wallet_internal_error");                                                               \
-  tools::error::throw_wallet_ex<tools::error::wallet_internal_error>(std::string(__FILE__ ":" STRINGIZE(__LINE__)), ss.str());  \
+  tools::error::throw_wallet_ex<tools::error::wallet_internal_error>(WALLET_ERROR_SOURCE_LOCATION, ss.str());                   \
 }
 
 #define THROW_IF_FALSE_WALLET_INT_ERR_EX_NO_HANDLER(cond, mess) THROW_IF_TRUE_WALLET_INT_ERR_EX_NO_HANDLER((!(cond)), mess)
@@ -823,13 +828,12 @@ if (cond)                                                                       
     std::stringstream ss;                                                                                                         \
     ss << mess;                                                                                                                   \
     LOG_ERROR(" (" << #cond << ") is FALSE. THROW EXCEPTION: wallet_common_error");                                               \
-    tools::error::throw_wallet_ex<tools::error::wallet_common_error>(std::string(__FILE__ ":" STRINGIZE(__LINE__)), ss.str());    \
+    tools::error::throw_wallet_ex<tools::error::wallet_common_error>(WALLET_ERROR_SOURCE_LOCATION, ss.str());                    \
   }
 #define THROW_WALLET_CMN_ERR_EX(mess)                                                                              \
   {                                                                                                                               \
     std::stringstream ss;                                                                                                         \
     ss << mess;                                                                                                                   \
     LOG_ERROR("THROW EXCEPTION: wallet_common_error");                                               \
-    tools::error::throw_wallet_ex<tools::error::wallet_common_error>(std::string(__FILE__ ":" STRINGIZE(__LINE__)), ss.str());    \
+    tools::error::throw_wallet_ex<tools::error::wallet_common_error>(WALLET_ERROR_SOURCE_LOCATION, ss.str());                    \
   }
-

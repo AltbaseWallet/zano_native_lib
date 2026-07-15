@@ -19,7 +19,11 @@
 
 #define CRYPTO_STR_(X) #X
 #define CRYPTO_STR(X) CRYPTO_STR_(X)
+#if defined(ALTBASE_RELEASE_BINARY)
+#define CRYPTO_CHECK_AND_THROW_MES(cond, msg) if (!(cond)) { throw std::runtime_error("native validation failed"); }
+#else
 #define CRYPTO_CHECK_AND_THROW_MES(cond, msg) if (!(cond)) { throw std::runtime_error(msg " @ " __FILE__ ":" CRYPTO_STR(__LINE__)); }
+#endif
 
 PUSH_GCC_WARNINGS
 DISABLE_CLANG_WARNING(unused-private-field)

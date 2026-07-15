@@ -3,8 +3,8 @@
 
 #include "internals.h"
 
-//#if MDBX_VERSION_MAJOR != 2 ||                             \
-//    MDBX_VERSION_MINOR != 1
+//#if MDBX_VERSION_MAJOR != 0 ||                             \
+//    MDBX_VERSION_MINOR != 3
 //#error "API version mismatch! Had `git fetch --tags` done?"
 //#endif
 
@@ -23,12 +23,12 @@ __dll_export
     __attribute__((__externally_visible__))
 #endif
     const mdbx_version_info mdbx_version = {
-        2,
+        0,
+        3,
         1,
-        10,
-        4186,
-        {"2026-04-03T17:16:34+04:00", "24efcc0fad05af229b983ab4651ebd9496744015", "99e107e703077acab06969039d97eb6f93bbab2e",
-         "2.1.10.433-107-g99e107e7-dirty"},
+        1,
+        {"2026-06-20T14:36:48-07:00", "7146df54820c320419400a37b137b10a5e314fcd", "94f046cda9cb346feb1ffe5921a33a6fb214c14c",
+         "v0.3.1-0-g94f046c-dirty"},
         sourcery};
 
 __dll_export

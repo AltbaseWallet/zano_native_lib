@@ -185,7 +185,11 @@ public:
     BEGIN_KV_SERIALIZE_MAP()
       KV_SERIALIZE(wallet_id)
       KV_SERIALIZE(wallet_state)
+#if defined(ALTBASE_RELEASE_BINARY)
+      KV_SERIALIZE_N(is_protocol_generated, "is_protocol_generated")
+#else
       KV_SERIALIZE(is_mining)
+#endif
       KV_SERIALIZE(is_alias_operations_available)
     END_KV_SERIALIZE_MAP()
   };  
@@ -389,7 +393,11 @@ public:
       KV_SERIALIZE(pass)
       KV_SERIALIZE(path)
       KV_SERIALIZE(txs_to_return)
+#if defined(ALTBASE_RELEASE_BINARY)
+      KV_SERIALIZE_N(exclude_special_txs, "exclude_special_txs")
+#else
       KV_SERIALIZE(exclude_mining_txs)
+#endif
     END_KV_SERIALIZE_MAP()
   };
 
@@ -404,7 +412,11 @@ public:
       KV_SERIALIZE(wallet_id)
       KV_SERIALIZE(offset)
       KV_SERIALIZE(count)
+#if defined(ALTBASE_RELEASE_BINARY)
+      KV_SERIALIZE_N(exclude_special_txs, "exclude_special_txs")
+#else
       KV_SERIALIZE(exclude_mining_txs)
+#endif
     END_KV_SERIALIZE_MAP()
   };
 

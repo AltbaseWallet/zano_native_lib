@@ -3038,7 +3038,7 @@ namespace currency
   //---------------------------------------------------------------
   uint64_t get_block_height(const transaction& coinbase)
   {
-    CHECK_AND_ASSERT_MES(coinbase.vin.size() == 1 || coinbase.vin.size() == 2, 0, "wrong miner tx in block: -----, b.miner_tx.vin.size() != 1");
+    CHECK_AND_ASSERT_MES(coinbase.vin.size() == 1 || coinbase.vin.size() == 2, 0, "wrong block reward transaction input count");
     CHECKED_GET_SPECIFIC_VARIANT(coinbase.vin[0], const txin_gen, coinbase_in, 0);
     return coinbase_in.height;
   }
@@ -4770,5 +4770,4 @@ namespace currency
 
 
 } // namespace currency
-
 

@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.16)
+cmake_policy(SET CMP0091 NEW)
 
 PROJECT(Zano)
+
+option(ALTBASE_NATIVE_HARDENED_RELEASE "Build Altbase native wallet artifacts without release debug metadata." OFF)
 
 
 message("OPENSSL_INCLUDE_DIR: ${OPENSSL_INCLUDE_DIR}")    
@@ -123,9 +126,17 @@ add_definitions("/DBOOST_NO_CXX98_FUNCTION_BASE")
 
 
 if(MSVC)
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
   add_definitions("/D_CRT_SECURE_NO_WARNINGS /D_WIN32_WINNT=0x0600 /DWIN32_LEAN_AND_MEAN /DGTEST_HAS_TR1_TUPLE=0")
-  add_compile_options(/EHa /bigobj /Zm1000 /Z7 /MP2 /W3 /GS- /wd4996 /wd4503 /wd4345 /wd4091 /FIinline_c.h)
-  set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} /STACK:10485760 /DEBUG dbghelp.lib crypt32.lib")
+  set(ALTBASE_MSVC_OPTIONS /EHa /bigobj /Zm1000 /MP2 /W3 /wd4996 /wd4503 /wd4345 /wd4091 /FIinline_c.h)
+  if(ALTBASE_NATIVE_HARDENED_RELEASE)
+    list(APPEND ALTBASE_MSVC_OPTIONS /GS /DNDEBUG /DALTBASE_RELEASE_BINARY=1)
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} /STACK:10485760 crypt32.lib")
+  else()
+    list(APPEND ALTBASE_MSVC_OPTIONS /Z7 /GS-)
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} /STACK:10485760 /DEBUG dbghelp.lib crypt32.lib")
+  endif()
+  add_compile_options(${ALTBASE_MSVC_OPTIONS})
   if(STATIC)
     foreach(VAR CMAKE_C_FLAGS_DEBUG CMAKE_CXX_FLAGS_DEBUG CMAKE_C_FLAGS_RELEASE CMAKE_CXX_FLAGS_RELEASE)
       string(REPLACE "/MD" "/MT" ${VAR} "${${VAR}}")

@@ -39,8 +39,13 @@
 #define UNUSED_ATTRIBUTE __attribute__((unused))
 #endif 
 
+#if defined(ALTBASE_RELEASE_BINARY)
+#define LOCATION_SS "[native]"
+#define LOCATION_STR std::string("[native]")
+#else
 #define LOCATION_SS "[" << LOCAL_FUNCTION_DEF__ << ("] @ " __FILE__ ":" STR(__LINE__))
 #define LOCATION_STR (std::string("[") + LOCAL_FUNCTION_DEF__ + "] @ " __FILE__ ":" STR(__LINE__))
+#endif
 
 
 //
@@ -112,6 +117,5 @@
 #define NESTED_CATCH_ENTRY(location) \
   CATCH_ENTRY_NO_RETURN_CUSTOM(location, {}); \
   } catch (...) {}
-
 
 

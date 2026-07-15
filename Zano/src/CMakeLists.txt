@@ -68,6 +68,14 @@ file(GLOB_RECURSE CONN_TOOL connectivity_tool/*)
 file(GLOB_RECURSE WALLET wallet/*)
 file(GLOB_RECURSE MINER miner/*)
 
+if(ALTBASE_NATIVE_HARDENED_RELEASE)
+  list(FILTER COMMON EXCLUDE REGEX "common[/\\\\]callstack_helper\\.cpp$")
+endif()
+
+if(MOBILE_WALLET_BUILD)
+  list(FILTER CURRENCY_CORE EXCLUDE REGEX "currency_core[/\\\\]miner\\.cpp$")
+endif()
+
 if(BUILD_GUI)
   if(MSVC)
     file(GLOB_RECURSE QTDAEMON gui/qt-daemon/*.cpp gui/qt-daemon/*.h gui/qt-daemon/app.rc)

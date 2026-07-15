@@ -127,10 +127,12 @@ namespace tools
     return invoke_http_bin_remote_command2_update_is_disconnect("/check_keyimages.bin", req, rsp);
   }
   //------------------------------------------------------------------------------------------------------------------------------
+#if !defined(ALTBASE_RELEASE_BINARY)
   bool default_http_core_proxy::call_COMMAND_RPC_GET_POS_MINING_DETAILS(const currency::COMMAND_RPC_GET_POS_MINING_DETAILS::request& req, currency::COMMAND_RPC_GET_POS_MINING_DETAILS::response& rsp)
   {
     return invoke_http_bin_remote_command2_update_is_disconnect("/get_pos_details.bin", req, rsp);
   }
+#endif
   //------------------------------------------------------------------------------------------------------------------------------
   bool default_http_core_proxy::call_COMMAND_RPC_GET_BLOCKS_DETAILS(const currency::COMMAND_RPC_GET_BLOCKS_DETAILS::request& req, currency::COMMAND_RPC_GET_BLOCKS_DETAILS::response& res)
   {
@@ -145,17 +147,35 @@ namespace tools
   //------------------------------------------------------------------------------------------------------------------------------
   bool default_http_core_proxy::call_COMMAND_RPC_GETBLOCKTEMPLATE(const currency::COMMAND_RPC_GETBLOCKTEMPLATE::request& req, currency::COMMAND_RPC_GETBLOCKTEMPLATE::response& rsp)
   {
+#ifdef MOBILE_WALLET_BUILD
+    (void)req;
+    (void)rsp;
+    return false;
+#else
     return invoke_http_json_rpc_update_is_disconnect("getblocktemplate", req, rsp);
+#endif
   }
   //------------------------------------------------------------------------------------------------------------------------------
   bool default_http_core_proxy::call_COMMAND_RPC_SUBMITBLOCK(const currency::COMMAND_RPC_SUBMITBLOCK::request& req, currency::COMMAND_RPC_SUBMITBLOCK::response& rsp)
   {
+#ifdef MOBILE_WALLET_BUILD
+    (void)req;
+    (void)rsp;
+    return false;
+#else
     return invoke_http_json_rpc_update_is_disconnect("submitblock", req, rsp);
+#endif
   }
   //------------------------------------------------------------------------------------------------------------------------------
   bool default_http_core_proxy::call_COMMAND_RPC_SUBMITBLOCK2(const currency::COMMAND_RPC_SUBMITBLOCK2::request& req, currency::COMMAND_RPC_SUBMITBLOCK2::response& rsp)
   {
+#ifdef MOBILE_WALLET_BUILD
+    (void)req;
+    (void)rsp;
+    return false;
+#else
     return invoke_http_json_rpc_update_is_disconnect("submitblock2", req, rsp);
+#endif
   }
   //------------------------------------------------------------------------------------------------------------------------------
   bool default_http_core_proxy::check_connection()
@@ -247,4 +267,3 @@ namespace tools
 
   }
 }
-

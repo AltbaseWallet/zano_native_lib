@@ -150,6 +150,11 @@ namespace misc_utils
   // 
   inline std::string get_callstack(stack_retrieving_function_t* p_stack_retrieving_function_to_be_added = nullptr, bool remove_func = false) noexcept
   {
+#if defined(ALTBASE_RELEASE_BINARY)
+    (void)p_stack_retrieving_function_to_be_added;
+    (void)remove_func;
+    return "";
+#else
     static stack_retrieving_function_t* p_srf = nullptr;
 
     try
@@ -176,6 +181,7 @@ namespace misc_utils
     {
       return std::string("(no callstack due to an exception)");
     }
+#endif
   }
 
 } // namespace misc_utils

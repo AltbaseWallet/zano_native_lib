@@ -20,14 +20,26 @@ CONFIGURE_FLAGS=(${CONFIGURE_FLAGS})
 
 CONFIGURE_FLAGS+=("no-shared")
 CONFIGURE_FLAGS+=("no-tests")
+CONFIGURE_FLAGS+=("no-autoerrinit")
+CONFIGURE_FLAGS+=("no-err")
+CONFIGURE_FLAGS+=("no-filenames")
 if [[ $ARCH == 'arm64' ]]; then
   CONFIGURE_FLAGS+=("VC-WIN64-ARM")
 elif [[ $ARCH == 'x86_64' ]]; then
   CONFIGURE_FLAGS+=("VC-WIN64A")
 fi
 
-pwsh -Command "perl Configure ${CONFIGURE_FLAGS[*]}" || exit 1
-pwsh -Command "nmake" || exit 1
+if command -v pwsh >/dev/null 2>&1; then
+  POWERSHELL_CMD=(pwsh -NoProfile -Command)
+elif command -v powershell.exe >/dev/null 2>&1; then
+  POWERSHELL_CMD=(powershell.exe -NoProfile -Command)
+else
+  echo "ERROR: neither pwsh nor powershell.exe is available" >&2
+  exit 1
+fi
+
+"${POWERSHELL_CMD[@]}" "perl Configure ${CONFIGURE_FLAGS[*]}" || exit 1
+"${POWERSHELL_CMD[@]}" "\$vs = Join-Path \${env:ProgramFiles(x86)} 'Microsoft Visual Studio\2022\BuildTools\Common7\Tools\VsDevCmd.bat'; if (Get-Command nmake -ErrorAction SilentlyContinue) { nmake } elseif (Test-Path \$vs) { cmd.exe /c ('\"' + \$vs + '\" -arch=x64 -host_arch=x64 && nmake') } else { throw 'nmake not found and VsDevCmd.bat not found' }" || exit 1
 
 rm -rf "${TARGET_ROOT}"
 mkdir -p "${TARGET_ROOT}/lib/../include/"

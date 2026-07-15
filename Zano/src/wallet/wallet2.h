@@ -1167,6 +1167,16 @@ namespace tools
     idle_condition_cb_t idle_condition_cb,
     const currency::core_runtime_config &runtime_config)
   {
+#ifdef MOBILE_WALLET_BUILD
+    (void)stop;
+    (void)idle_condition_cb;
+    (void)runtime_config;
+    cxt.status = API_RETURN_CODE_NOT_FOUND;
+    cxt.iterations_processed = 0;
+    cxt.total_items_checked = 0;
+    cxt.total_amount_checked = 0;
+    return false;
+#else
     cxt.status = API_RETURN_CODE_NOT_FOUND;
     uint64_t timstamp_last_idle_call = runtime_config.get_core_time();
     cxt.iterations_processed = 0;
@@ -1250,6 +1260,7 @@ namespace tools
     }
     cxt.status = API_RETURN_CODE_NOT_FOUND;
     return false;
+#endif
   }
 
   template<typename callback_t>

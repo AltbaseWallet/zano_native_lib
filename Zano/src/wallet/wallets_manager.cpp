@@ -282,12 +282,14 @@ bool wallets_manager::init(view::i_view* pview_handler)
     std::fflush(nullptr); // all open output streams are flushed
   });
 
+#if !defined(ALTBASE_RELEASE_BINARY)
   // setup custom callstack retrieving function
   epee::misc_utils::get_callstack(tools::get_callstack);
 //#ifndef MOBILE_WALLET_BUILD
   // setup custom terminate functions
   std::set_terminate(&terminate_handler_func);
 //#endif
+#endif
   //#if !defined(NDEBUG)
   //  log_space::log_singletone::add_logger(LOGGER_DEBUGGER, nullptr, nullptr);
   //#endif
@@ -1937,13 +1939,23 @@ std::string wallets_manager::resync_wallet(uint64_t wallet_id)
 }
 std::string wallets_manager::start_pos_mining(uint64_t wallet_id)
 {
+#ifdef MOBILE_WALLET_BUILD
+  (void)wallet_id;
+  return API_RETURN_CODE_FAIL;
+#else
   GET_WALLET_OPT_BY_ID(wallet_id, wo);
   wo.do_mining = true;
   wo.need_to_update_wallet_info = true;
   return API_RETURN_CODE_OK;
+#endif
 }
 std::string wallets_manager::get_mining_history(uint64_t wallet_id, tools::wallet_public::mining_history& mh)
 {
+#ifdef MOBILE_WALLET_BUILD
+  (void)wallet_id;
+  mh.mined_entries.clear();
+  return API_RETURN_CODE_FAIL;
+#else
   GET_WALLET_OPT_BY_ID(wallet_id, wo);
 
   if (wo.wallet_state != view::wallet_status_info::wallet_state_ready)
@@ -1951,6 +1963,7 @@ std::string wallets_manager::get_mining_history(uint64_t wallet_id, tools::walle
 
   wo.w->get()->get_mining_history(mh);
   return API_RETURN_CODE_OK;
+#endif
 }
 std::string wallets_manager::get_wallet_restore_info(uint64_t wallet_id, std::string& seed_phrase, const std::string& seed_password)
 {
@@ -1966,7 +1979,11 @@ std::string wallets_manager::get_wallet_restore_info(uint64_t wallet_id, std::st
 }
 void wallets_manager::prepare_wallet_status_info(wallet_vs_options& wo, view::wallet_status_info& wsi)
 {
+#ifdef MOBILE_WALLET_BUILD
+  wsi.is_mining = false;
+#else
   wsi.is_mining = wo.do_mining;
+#endif
   wsi.wallet_id = wo.wallet_id;
   wsi.is_alias_operations_available = !wo.has_related_alias_in_unconfirmed;
   wo.w->get()->balance(wsi.balances, wsi.minied_total);
@@ -2333,6 +2350,7 @@ void wallets_manager::wallet_vs_options::worker_func()
 
       if (major_stop || stop_for_refresh)
         break;
+#ifndef MOBILE_WALLET_BUILD
       //******************************************************************************************
       //mining zone
       if (do_mining && *plast_daemon_network_state == currency::COMMAND_RPC_GET_INFO::daemon_network_state_online)
@@ -2362,6 +2380,7 @@ void wallets_manager::wallet_vs_options::worker_func()
           return true;
         });
       }
+#endif
     }
     catch (const tools::error::daemon_busy& /*e*/)
     {
@@ -2432,4 +2451,3 @@ void wallet_lock_time_watching_policy::watch_lock_time(uint64_t lock_time)
     LOG_PRINT_RED_L0("[wallet_lock_time_watching_policy::watch_lock_time] LOCK_TIME: " << lock_time << "ms");
   }
 }
-

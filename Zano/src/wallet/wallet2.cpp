@@ -3307,7 +3307,7 @@ void wallet2::load_keys(const std::string& buff, const std::string& password, ui
   if (!r)
   {
     WLT_LOG_L0("Wrong password for wallet " << string_encoding::convert_to_ansii(m_wallet_file));
-    tools::error::throw_wallet_ex<error::invalid_password>(std::string(__FILE__ ":" STRINGIZE(__LINE__)));
+    tools::error::throw_wallet_ex<error::invalid_password>(WALLET_ERROR_SOURCE_LOCATION);
   }
   init_log_prefix();
 }
@@ -4678,7 +4678,11 @@ void wallet2::wti_to_csv_entry(std::ostream& ss, const wallet_public::wallet_tra
     std::copy(wti.remote_aliases.begin(), wti.remote_aliases.end(), std::ostream_iterator<std::string>(ss, " "));
     ss << "]" << ",";
     ss << (subtr.is_income ? "in" : "out") << ",";
+#if defined(ALTBASE_RELEASE_BINARY)
+    ss << (wti.is_service ? "[SERVICE]" : "") << (wti.is_mixing ? "[MIXINS]" : "") << (wti.is_mining ? "[PROTOCOL]" : "") << ",";
+#else
     ss << (wti.is_service ? "[SERVICE]" : "") << (wti.is_mixing ? "[MIXINS]" : "") << (wti.is_mining ? "[MINING]" : "") << ",";
+#endif
     ss << wti.tx_type << ",";
     ss << print_money(wti.fee) << ENDL;
   }
@@ -4769,6 +4773,12 @@ bool wallet2::get_transfer_address(const std::string& adr_str, currency::account
 //----------------------------------------------------------------------------------------------------
 bool wallet2::is_transfer_okay_for_pos(const transfer_details& tr, bool is_zarcanum_hf, uint64_t& stake_unlock_time) const
 {
+#ifdef MOBILE_WALLET_BUILD
+  (void)tr;
+  (void)is_zarcanum_hf;
+  stake_unlock_time = 0;
+  return false;
+#else
   if (is_zarcanum_hf)
   {
     if (!tr.is_zc())
@@ -4793,10 +4803,15 @@ bool wallet2::is_transfer_okay_for_pos(const transfer_details& tr, bool is_zarca
     return false;
 
   return true;
+#endif
 }
 //----------------------------------------------------------------------------------------------------
 void wallet2::get_mining_history(wallet_public::mining_history& hist, uint64_t timestamp_from)
 {
+#ifdef MOBILE_WALLET_BUILD
+  (void)hist;
+  (void)timestamp_from;
+#else
   for (auto& tr : m_transfer_history)
   {
     if (currency::is_coinbase(tr.tx) && tr.tx.vin.size() == 2 && tr.timestamp > timestamp_from)
@@ -4808,10 +4823,14 @@ void wallet2::get_mining_history(wallet_public::mining_history& hist, uint64_t t
       hist.mined_entries.push_back(mhe);
     }
   }
+#endif
 }
 //----------------------------------------------------------------------------------------------------
 size_t wallet2::get_pos_entries_count()
 {
+#ifdef MOBILE_WALLET_BUILD
+  return 0;
+#else
   bool is_zarcanum_hf = is_in_hardfork_zone(ZANO_HARDFORK_04_ZARCANUM);
   size_t counter = 0;
 
@@ -4827,10 +4846,15 @@ size_t wallet2::get_pos_entries_count()
   }
 
   return counter;
+#endif
 }
 //----------------------------------------------------------------------------------------------------
 bool wallet2::get_pos_entries(std::vector<currency::pos_entry>& entries)
 {
+#ifdef MOBILE_WALLET_BUILD
+  entries.clear();
+  return false;
+#else
   bool is_zarcanum_hf = is_in_hardfork_zone(ZANO_HARDFORK_04_ZARCANUM);
   for (const auto& td : m_transfers)
   {
@@ -4852,6 +4876,7 @@ bool wallet2::get_pos_entries(std::vector<currency::pos_entry>& entries)
   }
 
   return true;
+#endif
 }
 //----------------------------------------------------------------------------------------------------
 bool wallet2::is_in_hardfork_zone(uint64_t hardfork_index) const
@@ -4866,6 +4891,14 @@ bool wallet2::proxy_to_daemon(const std::string& uri, const std::string& body, i
 //----------------------------------------------------------------------------------------------------
 bool wallet2::prepare_and_sign_pos_block(const mining_context& cxt, uint64_t full_block_reward, const currency::pos_entry& pe, currency::tx_generation_context& miner_tx_tgc, currency::block& b) const
 {
+#ifdef MOBILE_WALLET_BUILD
+  (void)cxt;
+  (void)full_block_reward;
+  (void)pe;
+  (void)miner_tx_tgc;
+  (void)b;
+  return false;
+#else
   bool r = false;
   //WLT_CHECK_AND_ASSERT_MES(pe.wallet_index < m_transfers.size(), false, "invalid pe.wallet_index: " << pe.wallet_index);
   const transfer_details& td = m_transfers.at(pe.wallet_index);
@@ -5134,10 +5167,16 @@ bool wallet2::prepare_and_sign_pos_block(const mining_context& cxt, uint64_t ful
   //WLT_CHECK_AND_ASSERT_MES(r, false, "zarcanum_verify_proof failed with code " << (int)err);
 
   return true;
+#endif
 }
 //------------------------------------------------------------------
 bool wallet2::fill_mining_context(mining_context& ctx)
 {
+#ifdef MOBILE_WALLET_BUILD
+  ctx = mining_context{};
+  ctx.status = API_RETURN_CODE_NOT_FOUND;
+  return false;
+#else
   currency::COMMAND_RPC_GET_POS_MINING_DETAILS::request pos_details_req = AUTO_VAL_INIT(pos_details_req);
   currency::COMMAND_RPC_GET_POS_MINING_DETAILS::response pos_details_resp = AUTO_VAL_INIT(pos_details_resp);
   m_core_proxy->call_COMMAND_RPC_GET_POS_MINING_DETAILS(pos_details_req, pos_details_resp);
@@ -5153,15 +5192,24 @@ bool wallet2::fill_mining_context(mining_context& ctx)
   ctx.starter_timestamp = pos_details_resp.starter_timestamp;
   ctx.status = API_RETURN_CODE_NOT_FOUND;
   return true;
+#endif
 }
 //------------------------------------------------------------------
 bool wallet2::try_mint_pos()
 {
+#ifdef MOBILE_WALLET_BUILD
+  return false;
+#else
   return try_mint_pos(m_account.get_public_address());
+#endif
 }
 //------------------------------------------------------------------
 bool wallet2::try_mint_pos(const currency::account_public_address& miner_address)
 {
+#ifdef MOBILE_WALLET_BUILD
+  (void)miner_address;
+  return false;
+#else
   TIME_MEASURE_START_MS(mining_duration_ms);
   mining_context ctx = AUTO_VAL_INIT(ctx);
   WLT_LOG_L2("Starting PoS mining iteration");
@@ -5201,10 +5249,15 @@ bool wallet2::try_mint_pos(const currency::account_public_address& miner_address
   WLT_LOG_L0("PoS mining: " << ctx.iterations_processed << " iterations finished (" << std::fixed << std::setprecision(2) << (mining_duration_ms / 1000.0f) << "s), status: " << ctx.status << ", " << ctx.total_items_checked << " entries with total amount: " << print_money_brief(ctx.total_amount_checked));
 
   return res;
+#endif
 }
 //------------------------------------------------------------------
 void wallet2::do_pos_mining_prepare_entry(mining_context& context, const transfer_details& td)
 {
+#ifdef MOBILE_WALLET_BUILD
+  (void)context;
+  (void)td;
+#else
   //CHECK_AND_ASSERT_MES_NO_RET(transfer_index < m_transfers.size(), "transfer_index is out of bounds: " << transfer_index); 
   //const transfer_details& td = m_transfers.at(transfer_index);
 
@@ -5214,11 +5267,18 @@ void wallet2::do_pos_mining_prepare_entry(mining_context& context, const transfe
 
   context.prepare_entry(td.amount(), td.m_key_image, get_tx_pub_key_from_extra(td.m_ptx_wallet_info->m_tx), td.m_internal_output_index,
     amount_blinding_mask, m_account.get_keys().view_secret_key);
+#endif
 }
 //------------------------------------------------------------------
 bool wallet2::do_pos_mining_iteration(mining_context& context, uint64_t ts)
 {
+#ifdef MOBILE_WALLET_BUILD
+  (void)context;
+  (void)ts;
+  return false;
+#else
   return context.do_iteration(ts);
+#endif
 }
 //-------------------------------
 bool wallet2::reset_history()
@@ -5241,11 +5301,20 @@ bool wallet2::reset_history()
 //-------------------------------
 bool wallet2::build_minted_block(const mining_context& cxt)
 {
+#ifdef MOBILE_WALLET_BUILD
+  (void)cxt;
+  return false;
+#else
   return build_minted_block(cxt, m_account.get_public_address());
+#endif
 }
 //------------------------------------------------------------------
 std::string wallet2::get_extra_text_for_block(uint64_t new_block_expected_height)
 {
+#ifdef MOBILE_WALLET_BUILD
+  (void)new_block_expected_height;
+  return "";
+#else
   size_t entries_voted = 0;
   std::string extra_text = "{";
   for (const auto& e : m_votes_config.entries)
@@ -5266,10 +5335,16 @@ std::string wallet2::get_extra_text_for_block(uint64_t new_block_expected_height
   if (!entries_voted)
     extra_text = "";
   return extra_text;
+#endif
 }
 //------------------------------------------------------------------
 bool wallet2::build_minted_block(const mining_context& cxt, const currency::account_public_address& miner_address)
 {
+#ifdef MOBILE_WALLET_BUILD
+  (void)cxt;
+  (void)miner_address;
+  return false;
+#else
   //found a block, construct it, sign and push to daemon
   WLT_LOG_GREEN("Found kernel, constructing block", LOG_LEVEL_0);
 
@@ -5355,6 +5430,7 @@ bool wallet2::build_minted_block(const mining_context& cxt, const currency::acco
 
   gracefull_leaving = true; // to prevent source transfer flags be cleared in scope leave handler
   return true;
+#endif
 }
 //----------------------------------------------------------------------------------------------------
 bool wallet2::find_unconfirmed_tx(const crypto::hash& tx_id, wallet_public::wallet_transfer_info& res) const

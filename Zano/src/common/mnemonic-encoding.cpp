@@ -3316,7 +3316,7 @@ namespace tools
 			boost::split(tokens, trimmed_copy, 
 				boost::is_any_of(" "));
 			if(tokens.size() % 3 != 0)
-				throw runtime_error("Invalid word count in mnemonic text");
+				throw runtime_error("Invalid wallet phrase word count");
 		
 			vector<unsigned char> res(tokens.size() / 3 * 4); // 3 tokens => 4 bytes
 			for (unsigned int i=0; i < tokens.size() / 3; i++)
@@ -3324,7 +3324,7 @@ namespace tools
 				if (wordsMap.count(tokens[i*3]) == 0 ||
 					wordsMap.count(tokens[i*3 + 1]) == 0 ||
 					wordsMap.count(tokens[i*3 + 2]) == 0)
-						throw runtime_error("Invalid word in mnemonic text");
+						throw runtime_error("Invalid wallet phrase word");
 
 				uint32_t w1 = wordsMap.at(tokens[i*3]);
 				uint32_t w2 = wordsMap.at(tokens[i*3 + 1]);
@@ -3353,7 +3353,7 @@ namespace tools
 			int n = NUMWORDS; // hardcoded because this is what electrum uses
 
 			if (binary.size() % 4 != 0)
-				throw runtime_error("Invalid binary data size for mnemonic encoding");
+				throw runtime_error("Invalid wallet phrase binary data size");
 			// 4 bytes -> 3 words.  8 digits base 16 -> 3 digits base 1626
 			string res;
 			for (unsigned int i=0; i < binary.size() / 4; i++)
@@ -3388,7 +3388,7 @@ namespace tools
     uint64_t num_by_word(const std::string& w)
     {
       auto it = wordsMap.find(w);
-      CHECK_AND_ASSERT_THROW_MES(it!= wordsMap.end(), "unable to find word \"" << w << "\" in mnemonic dictionary");
+      CHECK_AND_ASSERT_THROW_MES(it!= wordsMap.end(), "unable to find word \"" << w << "\" in wallet phrase dictionary");
       return it->second;
     }
 		const map<string, uint32_t>& get_words_map()

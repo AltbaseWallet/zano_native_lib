@@ -28,6 +28,13 @@
 
 namespace currency
 {
+#if defined(ALTBASE_RELEASE_BINARY)
+#define COMMAND_RPC_GET_POS_MINING_DETAILS COMMAND_RPC_GET_POS_STATUS_DETAILS
+#define pos_mining_allowed pos_allowed
+#define miner_text_info producer_text_info
+#define pow_seed pow_context_seed
+#endif
+
   //-----------------------------------------------
 
   struct alias_rpc_details_base
@@ -1128,8 +1135,13 @@ namespace currency
 
         // Fields dependent on flags for their inclusion
         KV_SERIALIZE(net_time_delta_median)      DOC_DSCR("A value of 0 indicates no time synchronization issues, while a value of 1 indicates the presence of time sync issues. Only available if the COMMAND_RPC_GET_INFO_FLAG_NET_TIME_DELTA_MEDIAN flag is set.") DOC_EXMP(0) DOC_END
+#ifdef ALTBASE_RELEASE_BINARY
+        KV_SERIALIZE_N(current_network_hashrate_50, "network_rate_50")
+        KV_SERIALIZE_N(current_network_hashrate_350, "network_rate_350")
+#else
         KV_SERIALIZE(current_network_hashrate_50)DOC_DSCR("The PoW hash rate calculated over the last 50 blocks of any type. This information is only provided if the COMMAND_RPC_GET_INFO_FLAG_CURRENT_NETWORK_HASHRATE_50 flag is set.") DOC_EXMP(109575236643) DOC_END
         KV_SERIALIZE(current_network_hashrate_350) DOC_DSCR("The PoW hash rate calculated over the last 350 blocks of any type. This information is only provided if the COMMAND_RPC_GET_INFO_FLAG_CURRENT_NETWORK_HASHRATE_350 flag is set.") DOC_EXMP(107939216153) DOC_END
+#endif
         KV_SERIALIZE(seconds_for_10_blocks)      DOC_DSCR("The time period in seconds between the most recent block and the 10th block older. This information is only provided if the COMMAND_RPC_GET_INFO_FLAG_SECONDS_FOR_10_BLOCKS flag is set.") DOC_EXMP(476) DOC_END
         KV_SERIALIZE(seconds_for_30_blocks)      DOC_DSCR("The time period in seconds between the most recent block and the 30th block older. This information is only provided if the COMMAND_RPC_GET_INFO_FLAG_SECONDS_FOR_30_BLOCKS flag is set.") DOC_EXMP(1264) DOC_END
         KV_SERIALIZE(transactions_cnt_per_day)   DOC_DSCR("The number of non-mining transactions recorded over the last 24 hours. This information is only provided if the COMMAND_RPC_GET_INFO_FLAG_TRANSACTIONS_DAILY_STAT flag is set.") DOC_EXMP(1325) DOC_END
@@ -1790,7 +1802,11 @@ namespace currency
       KV_SERIALIZE(penalty)                      DOC_DSCR("Penalty applied to the reward if the block is larger than median but not large enough to be rejected.") DOC_EXMP(0) DOC_END
       KV_SERIALIZE(id)                           DOC_DSCR("Unique identifier of the block.") DOC_EXMP("af05b814c75e10872afc0345108e830884bc4c32091db783505abe3dac9929cf") DOC_END
       KV_SERIALIZE(prev_id)                      DOC_DSCR("Hash of the previous block in the chain.") DOC_EXMP("37fe382c755bb8869e4f5255f2aed6a8fb503e195bb4180b65b8e1450b84cafe") DOC_END
+#if defined(ALTBASE_RELEASE_BINARY)
+      KV_SERIALIZE_N(pow_context_seed, "pow_context_seed")
+#else
       KV_SERIALIZE(pow_seed)                     // TODO
+#endif
       KV_SERIALIZE(cumulative_diff_adjusted)     DOC_DSCR("Adjusted cumulative difficulty of the blockchain up to this block.") DOC_EXMP("42413051198") DOC_END
       KV_SERIALIZE(cumulative_diff_precise)      DOC_DSCR("Precise cumulative difficulty of the blockchain up to this block.") DOC_EXMP("28881828324942") DOC_END
       KV_SERIALIZE(difficulty)                   DOC_DSCR("Mining difficulty of the block.") DOC_EXMP("951296929031") DOC_END
@@ -1800,7 +1816,11 @@ namespace currency
       KV_SERIALIZE(transactions_details)         DOC_DSCR("Detailed information about each transaction included in the block.") DOC_EXMP_AUTO(1) DOC_END
       KV_SERIALIZE(type)                         DOC_DSCR("Type of the block.") DOC_EXMP(1) DOC_END
       KV_SERIALIZE(is_orphan)                    DOC_DSCR("Indicates whether the block is an orphan.") DOC_EXMP(false) DOC_END
+#if defined(ALTBASE_RELEASE_BINARY)
+      KV_SERIALIZE_N(producer_text_info, "producer_text_info")
+#else
       KV_SERIALIZE(miner_text_info)              DOC_DSCR("Additional textual information provided by the miner of the block.") DOC_EXMP("") DOC_END
+#endif
       KV_SERIALIZE(object_in_json)               DOC_DSCR("Serialized representation of the block in JSON format.") DOC_END
     END_KV_SERIALIZE_MAP()
   };
@@ -2151,4 +2171,3 @@ namespace currency
   };
 
 }
-

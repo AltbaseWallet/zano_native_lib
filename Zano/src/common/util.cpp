@@ -368,7 +368,6 @@ namespace tools
     }
   }
 
-#if !defined(ALTBASE_RELEASE_BINARY)
   void signal_handler::GenerateCrashDump(EXCEPTION_POINTERS *pep /* = NULL*/)
   {
     SYSTEMTIME sysTime = { 0 };
@@ -429,8 +428,6 @@ namespace tools
   }
 
 
-
-#endif
 
 #else // ifdef WIN32
 std::string get_nix_version_display_string()

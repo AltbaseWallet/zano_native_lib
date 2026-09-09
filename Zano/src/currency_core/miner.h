@@ -7,9 +7,9 @@
 
 #pragma once 
 
-#if defined(TESTNET) && !defined(MOBILE_WALLET_BUILD)
-#define CPU_MINING_ENABLED // CPU mining is kept only for non-mobile testnet builds.
-#endif // defined(TESTNET) && !defined(MOBILE_WALLET_BUILD)
+#ifdef TESTNET
+#define CPU_MINING_ENABLED // disable CPU mining capabilities in mainnet
+#endif // #ifndef TESTNET
 
 #include <boost/atomic.hpp>
 #include <boost/program_options.hpp>
@@ -36,13 +36,7 @@ namespace currency
 
   inline
   static bool find_nonce_for_given_block(block& bl, const wide_difficulty_type& diffic, uint64_t height)
-  {
-#ifdef MOBILE_WALLET_BUILD
-    (void)bl;
-    (void)diffic;
-    (void)height;
-    return false;
-#else
+  {      
     bl.nonce = 0;
     blobdata bd = get_block_hashing_blob(bl);
     crypto::hash bd_hash = crypto::cn_fast_hash(bd.data(), bd.size());
@@ -59,7 +53,6 @@ namespace currency
       }
     }
     return false;
-#endif
   }
 
 #ifdef CPU_MINING_ENABLED

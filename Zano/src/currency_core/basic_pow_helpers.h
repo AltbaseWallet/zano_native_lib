@@ -25,12 +25,6 @@
 
 #define CURRENCY_MINER_BLOCK_BLOB_NONCE_OFFSET    1
 
-#if defined(MOBILE_WALLET_BUILD)
-#define ethash_height_to_epoch wallet_pow_height_to_epoch
-#define ethash_epoch_to_seed wallet_pow_epoch_to_seed
-#define get_block_header_mining_hash get_block_header_validation_hash
-#endif
-
 namespace currency
 {
   int ethash_height_to_epoch(uint64_t height);

@@ -15,46 +15,12 @@ using namespace epee;
 #include "crypto/crypto.h"
 #include "crypto/hash.h"
 #include "common/int-util.h"
-#ifndef MOBILE_WALLET_BUILD
 #include "ethereum/libethash/ethash/ethash.hpp"
 #include "ethereum/libethash/ethash/progpow.hpp"
-#endif
 
 namespace currency
 {
 
-#ifdef MOBILE_WALLET_BUILD
-  //--------------------------------------------------------------
-  int ethash_height_to_epoch(uint64_t)
-  {
-    return 0;
-  }
-  //--------------------------------------------------------------
-  crypto::hash ethash_epoch_to_seed(int)
-  {
-    return currency::null_hash;
-  }
-  //--------------------------------------------------------------
-  crypto::hash get_block_longhash(uint64_t, const crypto::hash&, uint64_t)
-  {
-    return currency::null_hash;
-  }
-  //---------------------------------------------------------------
-  crypto::hash get_block_header_mining_hash(const block&)
-  {
-    return currency::null_hash;
-  }
-  //---------------------------------------------------------------
-  void get_block_longhash(const block&, crypto::hash& res)
-  {
-    res = currency::null_hash;
-  }
-  //---------------------------------------------------------------
-  crypto::hash get_block_longhash(const block&)
-  {
-    return currency::null_hash;
-  }
-#else
   //--------------------------------------------------------------
   int ethash_custom_log_get_level()
   {
@@ -137,5 +103,4 @@ namespace currency
     get_block_longhash(b, p);
     return p;
   }
-#endif
 }

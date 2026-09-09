@@ -45,12 +45,12 @@
 #endif
 
 /* Build Info */
-#define MDBX_BUILD_TIMESTAMP "2026-07-13T19:11:34Z"
-#define MDBX_BUILD_TARGET "x86_64-Windows"
+#define MDBX_BUILD_TIMESTAMP "2026-09-09T17:59:36Z"
+#define MDBX_BUILD_TARGET "-Darwin"
 /* #undef MDBX_BUILD_CONFIG */
-#define MDBX_BUILD_COMPILER "MSVC-19.44.35227.0"
-#define MDBX_BUILD_FLAGS "/EHa /bigobj /Zm1000 /MP2 /W3 /wd4996 /wd4503 /wd4345 /wd4091 /FIinline_c.h /GS /DNDEBUG /DALTBASE_RELEASE_BINARY=1"
-#define MDBX_BUILD_SOURCERY d2b6cfc02dd7ca1c4cb18a50daa047b3fae620e985d0266583ea5cbe5b1ac66d_v0_3_1_0_g94f046c_dirty
+#define MDBX_BUILD_COMPILER "Ubuntu clang version 21.1.8 (6ubuntu1)"
+#define MDBX_BUILD_FLAGS "-ffast-math -fvisibility=hidden"
+#define MDBX_BUILD_SOURCERY 6b0187de5a6a5087a2daf0cf3f373e1911811e57e2ca3df33c2c4cbe94409a7c_
 
 /* *INDENT-ON* */
 /* clang-format on */

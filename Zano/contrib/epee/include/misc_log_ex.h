@@ -98,18 +98,13 @@ DISABLE_VS_WARNINGS(4100)
 
 
 #ifndef LOCAL_ASSERT
-  #if defined(ALTBASE_RELEASE_BINARY)
+  #include <assert.h>
+  #if (defined _MSC_VER)
+    #define LOCAL_ASSERT(expr) {if(epee::debug::get_set_enable_assert()){_ASSERTE__(expr);}}
+    #define FORCE_ASSERT(expr) { _ASSERTE(expr); }
+  #else
     #define LOCAL_ASSERT(expr)
     #define FORCE_ASSERT(expr)
-  #else
-    #include <assert.h>
-    #if (defined _MSC_VER)
-      #define LOCAL_ASSERT(expr) {if(epee::debug::get_set_enable_assert()){_ASSERTE__(expr);}}
-      #define FORCE_ASSERT(expr) { _ASSERTE(expr); }
-    #else
-      #define LOCAL_ASSERT(expr)
-      #define FORCE_ASSERT(expr)
-    #endif
   #endif
 #endif
 
@@ -144,20 +139,20 @@ DISABLE_VS_WARNINGS(4100)
 #define LOG_PRINT_CHANNEL_COLOR2_CB(log_channel, log_name, x, y, color, cb) {if ( (y) <= epee::log_space::log_singletone::get_log_detalisation_level() && epee::log_space::log_singletone::channel_enabled(log_channel))\
   {TRY_ENTRY();std::stringstream ss________; ss________ << epee::log_space::log_singletone::get_prefix_entry() << x << std::endl;epee::log_space::log_singletone::do_log_message(ss________.str(), y, color, false, log_name); cb(ss________.str());CATCH_ALL_DO_NOTHING();}}
 
+#define LOG_PRINT_CHANNEL_COLOR2_CB_NO_PREFIX(log_channel, log_name, x, y, color, cb) {if ( (y) <= epee::log_space::log_singletone::get_log_detalisation_level() && epee::log_space::log_singletone::channel_enabled(log_channel))\
+  {TRY_ENTRY();std::stringstream ss________; ss________ << x << std::endl;epee::log_space::log_singletone::do_log_message(ss________.str(), y, color, false, log_name); cb(ss________.str());CATCH_ALL_DO_NOTHING();}}
+
+
 #define LOG_PRINT_CHANNEL_2_JORNAL(log_channel, log_name, x, y) {if ( (y) <= epee::log_space::log_singletone::get_log_detalisation_level() && epee::log_space::log_singletone::channel_enabled(log_channel))\
   {TRY_ENTRY();std::stringstream ss________; ss________ << epee::log_space::log_singletone::get_prefix_entry() << x << std::endl;epee::log_space::log_singletone::do_log_message(ss________.str(), y, epee::log_space::console_color_default, true, log_name);CATCH_ALL_DO_NOTHING();}}
 
-#if defined(ALTBASE_RELEASE_BINARY)
-#define LOG_ERROR2_CB(log_name, x, cb) { \
-  TRY_ENTRY();std::stringstream ss________; ss________ << epee::log_space::log_singletone::get_prefix_entry() << "[ERROR] " << x << std::endl; epee::log_space::log_singletone::do_log_message(ss________.str(), LOG_LEVEL_0, epee::log_space::console_color_red, true, log_name); epee::log_space::increase_error_count(LOG_DEFAULT_CHANNEL); cb(ss________.str()); CATCH_ALL_DO_NOTHING();}
-#else
 #define LOG_ERROR2_CB(log_name, x, cb) { \
   TRY_ENTRY();std::stringstream ss________; ss________ << epee::log_space::log_singletone::get_prefix_entry() << "[ERROR] Location: " << std::endl << LOCATION_SS << epee::misc_utils::get_callstack() << " Message:" << std::endl << x << std::endl; epee::log_space::log_singletone::do_log_message(ss________.str(), LOG_LEVEL_0, epee::log_space::console_color_red, true, log_name); LOCAL_ASSERT(0); epee::log_space::increase_error_count(LOG_DEFAULT_CHANNEL); cb(ss________.str()); CATCH_ALL_DO_NOTHING();}
-#endif
 
 #define LOG_ERROR2(log_name, x) LOG_ERROR2_CB(log_name, x, epee::log_space::log_stub)
 #define LOG_PRINT_CHANNEL2(log_channel, log_name, x, y) LOG_PRINT_CHANNEL2_CB(log_channel, log_name, x, y, epee::log_space::log_stub)
 #define LOG_PRINT_CHANNEL_COLOR2(log_channel, log_name, x, y, color) LOG_PRINT_CHANNEL_COLOR2_CB(log_channel, log_name, x, y, color, epee::log_space::log_stub)
+#define LOG_PRINT_CHANNEL_COLOR2_NO_PREFIX(log_channel, log_name, x, y, color) LOG_PRINT_CHANNEL_COLOR2_CB_NO_PREFIX(log_channel, log_name, x, y, color, epee::log_space::log_stub)
 
 #define LOG_FRAME2(log_name, x, y) epee::log_space::log_frame frame(x, y, log_name)
 
@@ -180,6 +175,7 @@ DISABLE_VS_WARNINGS(4100)
 #define LOG_PRINT2(log_name, x, y)                              LOG_PRINT_CHANNEL2(LOG_DEFAULT_CHANNEL, log_name, x, y)
 #define LOG_PRINT2_CB(log_name, x, y, cb)                       LOG_PRINT_CHANNEL2_CB(LOG_DEFAULT_CHANNEL, log_name, x, y, cb)
 #define LOG_PRINT_COLOR2(log_name, x, y, color)                 LOG_PRINT_CHANNEL_COLOR2(LOG_DEFAULT_CHANNEL, log_name, x, y, color)
+#define LOG_PRINT_COLOR2_NO_PREFIX(log_name, x, y, color)       LOG_PRINT_CHANNEL_COLOR2_NO_PREFIX(LOG_DEFAULT_CHANNEL, log_name, x, y, color)
 #define LOG_PRINT_COLOR2_CB(log_name, x, y, color, cb)          LOG_PRINT_CHANNEL_COLOR2_CB(LOG_DEFAULT_CHANNEL, log_name, x, y, color, cb)
 #define LOG_PRINT2_JORNAL(log_name, x, y)                       LOG_PRINT_CHANNEL_2_JORNAL(LOG_DEFAULT_CHANNEL, log_name, x, y)
 
@@ -203,6 +199,9 @@ DISABLE_VS_WARNINGS(4100)
 #define LOG_COLOR_MAGENTA         epee::log_space::console_color_magenta
  
 #define LOG_PRINT_COLOR(mess, level, color)       LOG_PRINT_COLOR2(LOG_DEFAULT_TARGET, mess, level, color)
+#define LOG_PRINT_COLOR_NO_PREFIX(mess, level, color)       LOG_PRINT_COLOR2_NO_PREFIX(LOG_DEFAULT_TARGET, mess, level, color)
+
+
 #define LOG_PRINT_RED(mess, level)        LOG_PRINT_COLOR2(LOG_DEFAULT_TARGET, mess, level, LOG_COLOR_RED)
 #define LOG_PRINT_GREEN(mess, level)        LOG_PRINT_COLOR2(LOG_DEFAULT_TARGET, mess, level, LOG_COLOR_GREEN)
 #define LOG_PRINT_BLUE(mess, level)       LOG_PRINT_COLOR2(LOG_DEFAULT_TARGET, mess, level, LOG_COLOR_BLUE)
@@ -234,78 +233,41 @@ DISABLE_VS_WARNINGS(4100)
 
 #define ASSERT_MES_AND_THROW(message) {LOG_ERROR(message); std::stringstream ss; ss << message; throw std::runtime_error(ss.str());}
 
-#if defined(ALTBASE_RELEASE_BINARY)
-#define CHECK_AND_ASSERT_THROW_MES(expr, message) {if(!(expr)) ASSERT_MES_AND_THROW("native validation failed");}
-#define CHECK_AND_ASSERT_THROW(expr, exception_exp) {if(!(expr)) {LOG_ERROR("native exception"); throw exception_exp; };}
-#else
 #define CHECK_AND_ASSERT_THROW_MES(expr, message) {if(!(expr)) ASSERT_MES_AND_THROW(message << ENDL << "thrown from " << LOCATION_SS);}
 #define CHECK_AND_ASSERT_THROW(expr, exception_exp) {if(!(expr)) {LOG_ERROR("EXCEPTION is thrown from " << LOCATION_SS); throw exception_exp; };}
-#endif
 
 #ifndef CHECK_AND_ASSERT
-#if defined(ALTBASE_RELEASE_BINARY)
-#define CHECK_AND_ASSERT(expr, fail_ret_val)   do{if(!(expr)){return fail_ret_val;};}while(0)
-#else
 #define CHECK_AND_ASSERT(expr, fail_ret_val)   do{if(!(expr)){LOCAL_ASSERT(expr); return fail_ret_val;};}while(0)
-#endif
 #endif
 
 #define NOTHING
 
 #ifndef CHECK_AND_ASSERT_MES
-#if defined(ALTBASE_RELEASE_BINARY)
-#define CHECK_AND_ASSERT_MES(expr, fail_ret_val, message)   do{if(!(expr)) {LOG_ERROR("native validation failed"); return fail_ret_val;};}while(0)
-#else
 #define CHECK_AND_ASSERT_MES(expr, fail_ret_val, message)   do{if(!(expr)) {LOG_ERROR(message); return fail_ret_val;};}while(0)
-#endif
 #endif
 
 #ifndef CHECK_AND_FORCE_ASSERT_MES
-#if defined(ALTBASE_RELEASE_BINARY)
-#define CHECK_AND_FORCE_ASSERT_MES(expr, fail_ret_val, message)   do{if(!(expr)) {LOG_ERROR("native validation failed"); FORCE_ASSERT(expr); return fail_ret_val;};}while(0)
-#else
 #define CHECK_AND_FORCE_ASSERT_MES(expr, fail_ret_val, message)   do{if(!(expr)) {LOG_ERROR(message); FORCE_ASSERT(expr); return fail_ret_val;};}while(0)
-#endif
 #endif
 
 #ifndef CHECK_AND_ASSERT_MES_CUSTOM
-#if defined(ALTBASE_RELEASE_BINARY)
-#define CHECK_AND_ASSERT_MES_CUSTOM(expr, fail_ret_val, custom_code, message)   do{if(!(expr)) {LOG_ERROR("native validation failed"); custom_code; return fail_ret_val;};}while(0)
-#else
 #define CHECK_AND_ASSERT_MES_CUSTOM(expr, fail_ret_val, custom_code, message)   do{if(!(expr)) {LOG_ERROR(message); custom_code; return fail_ret_val;};}while(0)
-#endif
 #endif
 
 #ifndef CHECK_AND_NO_ASSERT_MES
-#if defined(ALTBASE_RELEASE_BINARY)
-#define CHECK_AND_NO_ASSERT_MES(expr, fail_ret_val, message)   do{if(!(expr)) {LOG_PRINT_MAGENTA("native validation failed", LOG_LEVEL_0); return fail_ret_val;};}while(0)
-#else
 #define CHECK_AND_NO_ASSERT_MES(expr, fail_ret_val, message)   do{if(!(expr)) {LOG_PRINT_MAGENTA(message, LOG_LEVEL_0); /*LOCAL_ASSERT(expr);*/ return fail_ret_val;};}while(0)
-#endif
 #endif
 
 #ifndef CHECK_AND_NO_ASSERT_MES_LEVEL
-#if defined(ALTBASE_RELEASE_BINARY)
-#define CHECK_AND_NO_ASSERT_MES_LEVEL(expr, fail_ret_val, message, log_level)   do{if(!(expr)) {LOG_PRINT("native validation failed", log_level); return fail_ret_val;};}while(0)
-#else
 #define CHECK_AND_NO_ASSERT_MES_LEVEL(expr, fail_ret_val, message, log_level)   do{if(!(expr)) {LOG_PRINT(message, log_level); return fail_ret_val;};}while(0)
-#endif
 #endif
 
 #ifndef CHECK_AND_ASSERT_MES_NO_RET
-#if defined(ALTBASE_RELEASE_BINARY)
-#define CHECK_AND_ASSERT_MES_NO_RET(expr, message)   do{if(!(expr)) {LOG_ERROR("native validation failed");};}while(0)
-#else
 #define CHECK_AND_ASSERT_MES_NO_RET(expr, message)   do{if(!(expr)) {LOG_ERROR(message);};}while(0)
-#endif
 #endif
 
 #ifndef CHECK_AND_ASSERT_MES2
-#if defined(ALTBASE_RELEASE_BINARY)
-#define CHECK_AND_ASSERT_MES2(expr, message)         do{if(!(expr)) {LOG_ERROR("native validation failed"); };}while(0)
-#else
 #define CHECK_AND_ASSERT_MES2(expr, message)         do{if(!(expr)) {LOG_ERROR(message); };}while(0)
-#endif
 #endif
 
 #ifndef CHECK_AND_ASSERT_EQ
@@ -322,6 +284,22 @@ DISABLE_VS_WARNINGS(4100)
 
 #ifndef CHECK_AND_ASSERT_GREATER
 #define CHECK_AND_ASSERT_GREATER(A, B) CHECK_AND_ASSERT_MES((A) > (B), false, STR(A) " <= " STR(B) " because " << A << " <= " << B)
+#endif
+
+#ifndef CHECK_AND_ASSERT_SUCCESS
+#define CHECK_AND_ASSERT_SUCCESS(A) CHECK_AND_ASSERT_MES((A), false, STR(A) " failed")
+#endif
+
+#ifndef CHECK_AND_ASSERT_FAILURE
+#define CHECK_AND_ASSERT_FAILURE(A) CHECK_AND_ASSERT_MES(!(A), false, STR(A) " succeeded, but was expected to fail")
+#endif
+
+#ifndef CHECK_AND_ASSERT_TRUE
+#define CHECK_AND_ASSERT_TRUE(A) CHECK_AND_ASSERT_MES((A), false, STR(A) " is false")
+#endif
+
+#ifndef CHECK_AND_ASSERT_FALSE
+#define CHECK_AND_ASSERT_FALSE(A) CHECK_AND_ASSERT_MES(!(A), false, STR(A) " is true")
 #endif
 
 namespace epee

@@ -1,4 +1,4 @@
-// Copyright (c) 2019-2025 Zano Project
+// Copyright (c) 2019-2026 Zano Project
 // Distributed under the MIT/X11 software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 #pragma once
@@ -12,15 +12,18 @@ namespace tools
 
   inline std::string get_callstack() noexcept
   {
-#if defined(ALTBASE_RELEASE_BINARY)
-    return "";
-#elif defined(__GNUC__)
+#if defined(__GNUC__)
     return epee::misc_utils::print_trace_default();
 #elif defined(WIN32)
     return get_callstack_win_x64();
 #else
     return "";
 #endif
+  }
+
+  inline std::string get_empty_callstack() noexcept
+  {
+    return "";
   }
 
 } // namespace tools

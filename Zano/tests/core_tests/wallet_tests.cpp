@@ -53,8 +53,9 @@ bool determine_tx_real_inputs(currency::core& c, const currency::transaction& tx
       , m_found(false)
     {}
 
-    bool handle_output(const transaction& source_tx, const transaction& validated_tx, const tx_out_v& out_v, uint64_t source_tx_output_index)
+    bool handle_output(std::shared_ptr<const transaction_chain_entry> source_tx_ptr, const transaction& validated_tx, const tx_out_v& out_v, uint64_t source_tx_output_index)
     {
+      const transaction& source_tx = source_tx_ptr->tx;
       CHECK_AND_ASSERT_MES(!m_found, false, "Internal error: m_found is true but the visitor is still being applied");
       /*
       auto is_even = [&](const tx_out_v& v) { return boost::get<tx_out_bare>(v) == out; };
@@ -423,6 +424,78 @@ bool gen_wallet_unconfirmed_tx_from_tx_pool::generate(std::vector<test_event_ent
   //alice_wlt->scan_tx_pool(has_aliases);
   if (!check_balance_via_wallet(*alice_wlt.get(), "alice", MK_TEST_COINS(2000), 0, MK_TEST_COINS(2000), 0, 0))
     return false;
+
+  return true;
+}
+
+//------------------------------------------------------------------------------
+
+gen_wallet_unconfirmed_dup_on_pool_reorg::gen_wallet_unconfirmed_dup_on_pool_reorg()
+{
+  REGISTER_CALLBACK_METHOD(gen_wallet_unconfirmed_dup_on_pool_reorg, confirm_deposit_on_chain_a);
+  REGISTER_CALLBACK_METHOD(gen_wallet_unconfirmed_dup_on_pool_reorg, repro_duplicate_after_reorg);
+}
+
+bool gen_wallet_unconfirmed_dup_on_pool_reorg::generate(std::vector<test_event_entry>& events) const
+{
+  // a confirmed deposit reappearing in the tx pool after a reorg must not be double-counted
+  // confirm on chain A -> reorg to longer chain B (deposit back to pool) -> scan_tx_pool before refresh -> assert counted once
+  //
+  //  0        10    11
+  // (0 ) ... (0r)- (1 )         chain A: tx_deposit mined here
+  //             \- (1a)- (2a)   chain B: longer, no tx_deposit -> reorg returns deposit to the pool
+
+  GENERATE_ACCOUNT(miner_acc);
+  m_accounts.push_back(miner_acc);
+  GENERATE_ACCOUNT(alice_acc);
+  m_accounts.push_back(alice_acc);
+
+  currency::block blk_0 = AUTO_VAL_INIT(blk_0);
+  generator.construct_genesis_block(blk_0, miner_acc, test_core_time::get_time());
+  events.push_back(blk_0);
+
+  REWIND_BLOCKS_N_WITH_TIME(events, blk_0r, blk_0, miner_acc, CURRENCY_MINED_MONEY_UNLOCK_WINDOW);
+
+  MAKE_TX_FEE(events, tx_deposit, miner_acc, alice_acc, MK_TEST_COINS(2), TESTS_DEFAULT_FEE, blk_0r);
+  MAKE_NEXT_BLOCK_TX1(events, blk_1, blk_0r, miner_acc, tx_deposit);
+
+  DO_CALLBACK(events, "confirm_deposit_on_chain_a");
+
+  MAKE_NEXT_BLOCK(events, blk_1a, blk_0r, miner_acc);
+  MAKE_NEXT_BLOCK(events, blk_2a, blk_1a, miner_acc);
+
+  DO_CALLBACK(events, "repro_duplicate_after_reorg");
+
+  return true;
+}
+
+bool gen_wallet_unconfirmed_dup_on_pool_reorg::confirm_deposit_on_chain_a(currency::core& c, size_t ev_index, const std::vector<test_event_entry>& events)
+{
+  m_alice_wlt = init_playtime_test_wallet(events, c, ALICE_ACC_IDX);
+
+  size_t blocks_fetched = 0;
+  bool received_money = false;
+  std::atomic<bool> atomic_false = ATOMIC_VAR_INIT(false);
+  m_alice_wlt->refresh(blocks_fetched, received_money, atomic_false);
+
+  CHECK_AND_ASSERT_MES(check_balance_via_wallet(*m_alice_wlt.get(), "Alice", MK_TEST_COINS(2), INVALID_BALANCE_VAL, INVALID_BALANCE_VAL, 0, INVALID_BALANCE_VAL),
+    false, "deposit was not confirmed as expected on chain A");
+
+  return true;
+}
+
+bool gen_wallet_unconfirmed_dup_on_pool_reorg::repro_duplicate_after_reorg(currency::core& c, size_t ev_index, const std::vector<test_event_entry>& events)
+{
+  CHECK_AND_ASSERT_MES(m_alice_wlt, false, "m_alice_wlt is not initialized (confirm_deposit_on_chain_a must run first)");
+
+  bool has_related_alias = false;
+  m_alice_wlt->scan_tx_pool(has_related_alias);
+
+  const bool deposit_counted_once = check_balance_via_wallet(*m_alice_wlt.get(), "Alice", MK_TEST_COINS(2), INVALID_BALANCE_VAL, INVALID_BALANCE_VAL, 0, INVALID_BALANCE_VAL);
+
+  m_alice_wlt.reset();
+
+  CHECK_AND_ASSERT_MES(deposit_counted_once, false, "confirmed deposit double counted after scan_tx_pool REadded it to m_unconfirmed_txs");
 
   return true;
 }
@@ -799,14 +872,11 @@ gen_wallet_unlock_by_block_and_by_time::gen_wallet_unlock_by_block_and_by_time()
 bool gen_wallet_unlock_by_block_and_by_time::generate(std::vector<test_event_entry>& events) const
 {
   // Test outline:
-  // 1) creates two txs both having unlock_time set to non-zero (few blocks further for the first one and some time in future for the second one);
-  // 2) puts these txs into the blockchain;
-  // 3) checks balalce and verifies unability to spend money from both of locked tx;
-  // 4) makes few blocks to unlock the first tx;
-  // 5) spends money form the first tx, checks balance and so..
-  // 6) verifies unability to spens money from the second tx that is still locked;
-  // 7) moves the time forward to unlock it;
-  // 8) spends the money and checks balances.
+  // Only coinbase transactions are allowed to carry unlock_time - non-coinbase txs with any unlock_time must be ignored by the wallet during sync
+  // 1) creates two normal (non-coinbase) txs both having unlock_time set to non-zero (few blocks further for the first one and some time in future for the second one);
+  // 2) put these txs into the blockchain;
+  // 3) make sure the recipient's wallet ignores both txs - balance stays at zero and spends fail;
+  // 4) even after the would-be unlock moment passes, balance still stays at zero.
 
   GENERATE_ACCOUNT(preminer_acc);
   GENERATE_ACCOUNT(miner_acc);
@@ -826,7 +896,7 @@ bool gen_wallet_unlock_by_block_and_by_time::generate(std::vector<test_event_ent
   CREATE_TEST_WALLET(alice_wlt, alice_acc, blk_0);
 
   REFRESH_TEST_WALLET_AT_GEN_TIME(events, miner_wlt, blk_0r, CURRENCY_MINED_MONEY_UNLOCK_WINDOW + 1);
-  
+
   transaction tx_0 = AUTO_VAL_INIT(tx_0);
   transaction tx_1 = AUTO_VAL_INIT(tx_1);
   std::vector<tx_destination_entry> destinations(
@@ -836,8 +906,8 @@ bool gen_wallet_unlock_by_block_and_by_time::generate(std::vector<test_event_ent
       { MK_TEST_COINS(10), alice_acc.get_public_address() }
     }
   );
-  
-  // create two txs (2x 3000 test coins to Alice) both having non-zero unlock_time
+
+  // create two txs (2x 30 test coins to Alice) both having non-zero unlock_time
   uint64_t unlock_block_num = CURRENCY_MINED_MONEY_UNLOCK_WINDOW + 2 + WALLET_DEFAULT_TX_SPENDABLE_AGE + 2;
   uint64_t unlock_time = blk_0.timestamp + 10000;
   miner_wlt->transfer(destinations, 0, unlock_block_num, TESTS_DEFAULT_FEE, std::vector<extra_v>(), std::vector<attachment_v>(), tx_0);
@@ -845,15 +915,19 @@ bool gen_wallet_unlock_by_block_and_by_time::generate(std::vector<test_event_ent
   events.push_back(tx_0);
   events.push_back(tx_1);
 
+  // both of these normal txs carry non-zero unlock_time, so wallets must ignore them during sync
+  CHECK_AND_ASSERT_MES(!is_coinbase(tx_0) && get_tx_max_unlock_time(tx_0) != 0, false, "tx_0 is expected to be non-coinbase with non-zero unlock_time");
+  CHECK_AND_ASSERT_MES(!is_coinbase(tx_1) && get_tx_max_unlock_time(tx_1) != 0, false, "tx_1 is expected to be non-coinbase with non-zero unlock_time");
+
   // put them into a block
   MAKE_NEXT_BLOCK_TX_LIST(events, blk_1, blk_0r, miner_acc, std::list<transaction>({tx_0, tx_1}));
-  
-  // rewind WALLET_DEFAULT_TX_SPENDABLE_AGE blocks to be able to spend txs outputs 
+
+  // rewind WALLET_DEFAULT_TX_SPENDABLE_AGE blocks (kept to preserve block height assumptions)
   REWIND_BLOCKS_N_WITH_TIME(events, blk_1r, blk_1, miner_acc, WALLET_DEFAULT_TX_SPENDABLE_AGE);
 
-  // check balances and make sure we can't spend the money now
+  // wallet must ignore both locked non-coinbase txs - balance is zero, spends fail
   REFRESH_TEST_WALLET_AT_GEN_TIME(events, alice_wlt, blk_1r, CURRENCY_MINED_MONEY_UNLOCK_WINDOW + 2 + WALLET_DEFAULT_TX_SPENDABLE_AGE);
-  CHECK_TEST_WALLET_BALANCE_AT_GEN_TIME_FULL(alice_wlt, MK_TEST_COINS(60), 0, 0, 0, 0);
+  CHECK_TEST_WALLET_BALANCE_AT_GEN_TIME_FULL(alice_wlt, 0, 0, 0, 0, 0);
   bool r = false;
   try
   {
@@ -866,47 +940,43 @@ bool gen_wallet_unlock_by_block_and_by_time::generate(std::vector<test_event_ent
   CHECK_AND_ASSERT_MES(r, false, "Expected error 'not enought money' wasn't caught");
   DO_CALLBACK(events, "c1");
 
-  // make a block, this should unlock the first tx
+  // make a block - had the old behavior been in effect, the block-locked tx would unlock here;
   MAKE_NEXT_BLOCK(events, blk_2, blk_1r, miner_acc);
 
-  // check balance, spend to money, make sure it was spent
   REFRESH_TEST_WALLET_AT_GEN_TIME(events, alice_wlt, blk_2, 1);
-  CHECK_TEST_WALLET_BALANCE_AT_GEN_TIME_FULL(alice_wlt, MK_TEST_COINS(60), 0, MK_TEST_COINS(30), 0, 0); // 3000 became unlocked
-  MAKE_TEST_WALLET_TX(events, tx_b, alice_wlt, MK_TEST_COINS(29), miner_acc);
-  DO_CALLBACK(events, "c2");
-
-  // move the time to the moment just 3 seconds before the second tx gets unloccked
-  test_core_time::adjust(unlock_time - CURRENCY_LOCKED_TX_ALLOWED_DELTA_SECONDS - 3);
-  events.push_back(event_core_time(unlock_time - CURRENCY_LOCKED_TX_ALLOWED_DELTA_SECONDS - 3));
-
-  // check the balance, make sure the tx is still locked and money can't be spent
-  REFRESH_TEST_WALLET_AT_GEN_TIME(events, alice_wlt, blk_2, 0);
-  CHECK_TEST_WALLET_BALANCE_AT_GEN_TIME_FULL(alice_wlt, MK_TEST_COINS(60 - 29) - TESTS_DEFAULT_FEE, 0, 0, 0, MK_TEST_COINS(29));
+  CHECK_TEST_WALLET_BALANCE_AT_GEN_TIME_FULL(alice_wlt, 0, 0, 0, 0, 0);
 
   r = false;
   try
   {
-    MAKE_TEST_WALLET_TX(events, tx_c, alice_wlt, MK_TEST_COINS(29), miner_acc);
+    MAKE_TEST_WALLET_TX(events, tx_b_bad, alice_wlt, MK_TEST_COINS(29), miner_acc);
   }
   catch (const tools::error::not_enough_money&)
   {
     r = true;
   }
-  CHECK_AND_ASSERT_MES(r, false, "Expected error 'not enought money' wasn't caught");
-  DO_CALLBACK(events, "c3");
+  CHECK_AND_ASSERT_MES(r, false, "Expected error 'not enought money' wasn't caught after block-based unlock moment");
+  DO_CALLBACK(events, "c2");
 
-  // move the time to the moment the second tx should be unlocked
+  // move the time to the moment the second (time-locked) tx would have been unlocked by the old rules
   test_core_time::adjust(unlock_time - CURRENCY_LOCKED_TX_ALLOWED_DELTA_SECONDS);
   events.push_back(event_core_time(unlock_time - CURRENCY_LOCKED_TX_ALLOWED_DELTA_SECONDS));
-  
-  // check balance
-  REFRESH_TEST_WALLET_AT_GEN_TIME(events, alice_wlt, blk_2, 0);
-  CHECK_TEST_WALLET_BALANCE_AT_GEN_TIME_FULL(alice_wlt, MK_TEST_COINS(60 - 29) - TESTS_DEFAULT_FEE, 0, MK_TEST_COINS(30), 0, MK_TEST_COINS(29));
 
-  // make sure the money can be spent now, put a transaction
-  MAKE_TEST_WALLET_TX(events, tx_d, alice_wlt, MK_TEST_COINS(29), miner_acc);
-  
-  // final checks
+  // balance still zero - wallet ignores both txs
+  REFRESH_TEST_WALLET_AT_GEN_TIME(events, alice_wlt, blk_2, 0);
+  CHECK_TEST_WALLET_BALANCE_AT_GEN_TIME_FULL(alice_wlt, 0, 0, 0, 0, 0);
+
+  r = false;
+  try
+  {
+    MAKE_TEST_WALLET_TX(events, tx_c_bad, alice_wlt, MK_TEST_COINS(29), miner_acc);
+  }
+  catch (const tools::error::not_enough_money&)
+  {
+    r = true;
+  }
+  CHECK_AND_ASSERT_MES(r, false, "Expected error 'not enought money' wasn't caught after timestamp-based unlock moment");
+  DO_CALLBACK(events, "c3");
   DO_CALLBACK(events, "c4");
 
   return true;
@@ -922,7 +992,8 @@ bool gen_wallet_unlock_by_block_and_by_time::c1(currency::core& c, size_t ev_ind
   CHECK_AND_ASSERT_MES(blocks_fetched == CURRENCY_MINED_MONEY_UNLOCK_WINDOW + 2 + WALLET_DEFAULT_TX_SPENDABLE_AGE, false, "Incorrect numbers of blocks fetched");
   alice_wlt->scan_tx_pool(has_alias);
 
-  if (!check_balance_via_wallet(*alice_wlt.get(), "alice_wlt", MK_TEST_COINS(60), 0, 0, 0, 0))
+  // Both incoming txs are non-coinbase and carry unlock_time, so wallet must ignore them - balance is zero.
+  if (!check_balance_via_wallet(*alice_wlt.get(), "alice_wlt", 0, 0, 0, 0, 0))
     return false;
 
   bool r = false;
@@ -955,7 +1026,8 @@ bool gen_wallet_unlock_by_block_and_by_time::c2(currency::core& c, size_t ev_ind
   CHECK_AND_ASSERT_MES(blocks_fetched == 1, false, "Incorrect numbers of blocks fetched");
   alice_wlt->scan_tx_pool(has_alias);
 
-  if (!check_balance_via_wallet(*alice_wlt.get(), "alice_wlt", MK_TEST_COINS(60 - 29) - TESTS_DEFAULT_FEE, 0, 0, 0, MK_TEST_COINS(29)))
+  // ignore the non-coinbase locked txs
+  if (!check_balance_via_wallet(*alice_wlt.get(), "alice_wlt", 0, 0, 0, 0, 0))
     return false;
 
   alice_wlt->reset_password(g_wallet_password);
@@ -977,7 +1049,7 @@ bool gen_wallet_unlock_by_block_and_by_time::c3(currency::core& c, size_t ev_ind
   CHECK_AND_ASSERT_MES(blocks_fetched == 0, false, "Incorrect numbers of blocks fetched");
   alice_wlt->scan_tx_pool(has_alias);
 
-  if (!check_balance_via_wallet(*alice_wlt.get(), "alice_wlt", MK_TEST_COINS(60 - 29) - TESTS_DEFAULT_FEE, 0, 0, 0, MK_TEST_COINS(29)))
+  if (!check_balance_via_wallet(*alice_wlt.get(), "alice_wlt", 0, 0, 0, 0, 0))
     return false;
 
   bool r = false;
@@ -1010,11 +1082,85 @@ bool gen_wallet_unlock_by_block_and_by_time::c4(currency::core& c, size_t ev_ind
   CHECK_AND_ASSERT_MES(blocks_fetched == 0, false, "Incorrect numbers of blocks fetched");
   alice_wlt->scan_tx_pool(has_alias);
 
-  if (!check_balance_via_wallet(*alice_wlt.get(), "alice_wlt", MK_TEST_COINS(60 - 29 - 29) - TESTS_DEFAULT_FEE * 2, 0, 0, 0, MK_TEST_COINS(29 + 29)))
+  if (!check_balance_via_wallet(*alice_wlt.get(), "alice_wlt", 0, 0, 0, 0, 0))
     return false;
 
   alice_wlt->reset_password(g_wallet_password);
   alice_wlt->store(g_wallet_filename);
+  return true;
+}
+
+//------------------------------------------------------------------------------
+
+wallet_unlock_time_tx_spend_detection::wallet_unlock_time_tx_spend_detection()
+{
+  REGISTER_CALLBACK_METHOD(wallet_unlock_time_tx_spend_detection, c1);
+}
+
+bool wallet_unlock_time_tx_spend_detection::generate(std::vector<test_event_entry>& events) const
+{
+  // a wallet own output was spent by a (legacy) non-coinbase tx carrying unlock_time such txs are ignored 
+  // on sync output wise, but their inputs must still be processed - otherwise the wallet keeps the already spent output as "unspent"
+
+  GENERATE_ACCOUNT(preminer_acc);
+  GENERATE_ACCOUNT(miner_acc);
+  m_accounts.push_back(miner_acc);
+  GENERATE_ACCOUNT(alice_acc);
+  m_accounts.push_back(alice_acc);
+
+  currency::block blk_0 = AUTO_VAL_INIT(blk_0);
+  generator.construct_genesis_block(blk_0, preminer_acc, test_core_time::get_time());
+  events.push_back(blk_0);
+
+  REWIND_BLOCKS_N_WITH_TIME(events, blk_0r, blk_0, miner_acc, CURRENCY_MINED_MONEY_UNLOCK_WINDOW + 1);
+
+  CREATE_TEST_WALLET(miner_wlt, miner_acc, blk_0);
+  CREATE_TEST_WALLET(alice_wlt, alice_acc, blk_0);
+
+  REFRESH_TEST_WALLET_AT_GEN_TIME(events, miner_wlt, blk_0r, CURRENCY_MINED_MONEY_UNLOCK_WINDOW + 1);
+
+  transaction tx_fund = AUTO_VAL_INIT(tx_fund);
+  miner_wlt->transfer(std::vector<tx_destination_entry>({ { MK_TEST_COINS(90), alice_acc.get_public_address() } }), 0, 0, TESTS_DEFAULT_FEE, std::vector<extra_v>(), std::vector<attachment_v>(), tx_fund);
+  events.push_back(tx_fund);
+  MAKE_NEXT_BLOCK_TX1(events, blk_1, blk_0r, miner_acc, tx_fund);
+  REWIND_BLOCKS_N_WITH_TIME(events, blk_1r, blk_1, miner_acc, WALLET_DEFAULT_TX_SPENDABLE_AGE);
+
+  REFRESH_TEST_WALLET_AT_GEN_TIME(events, alice_wlt, blk_1r, CURRENCY_MINED_MONEY_UNLOCK_WINDOW + 2 + WALLET_DEFAULT_TX_SPENDABLE_AGE);
+  CHECK_TEST_WALLET_BALANCE_AT_GEN_TIME(alice_wlt, MK_TEST_COINS(90));
+
+  uint64_t unlock_block_num = 10000;
+  transaction tx_locked = AUTO_VAL_INIT(tx_locked);
+  alice_wlt->transfer(std::vector<tx_destination_entry>({ { MK_TEST_COINS(30), miner_acc.get_public_address() } }), 0, unlock_block_num, TESTS_DEFAULT_FEE, std::vector<extra_v>(), std::vector<attachment_v>(), tx_locked);
+  CHECK_AND_ASSERT_MES(!is_coinbase(tx_locked) && get_tx_max_unlock_time(tx_locked) != 0, false, "tx_locked is expected to be non-coinbase with non-zero unlock_time");
+  events.push_back(tx_locked);
+  MAKE_NEXT_BLOCK_TX1(events, blk_2, blk_1r, miner_acc, tx_locked);
+  REWIND_BLOCKS_N_WITH_TIME(events, blk_2r, blk_2, miner_acc, WALLET_DEFAULT_TX_SPENDABLE_AGE);
+
+  DO_CALLBACK(events, "c1");
+
+  return true;
+}
+
+bool wallet_unlock_time_tx_spend_detection::c1(currency::core& c, size_t ev_index, const std::vector<test_event_entry>& events)
+{
+  std::shared_ptr<tools::wallet2> alice_wlt = init_playtime_test_wallet(events, c, ALICE_ACC_IDX);
+  alice_wlt->refresh();
+
+  if (!check_balance_via_wallet(*alice_wlt.get(), "alice_wlt", 0, 0, 0, 0, 0))
+    return false;
+
+  // no phantom unspent outputs, theres nothing to spend
+  bool r = false;
+  try
+  {
+    alice_wlt->transfer(std::vector<tx_destination_entry>({ { MK_TEST_COINS(1), m_accounts[MINER_ACC_IDX].get_public_address() } }), 0, 0, TESTS_DEFAULT_FEE, std::vector<extra_v>(), std::vector<attachment_v>());
+  }
+  catch (const tools::error::not_enough_money&)
+  {
+    r = true;
+  }
+  CHECK_AND_ASSERT_MES(r, false, "Expected 'not_enough_money' wasn't thrown - the wallet seems to have phantom unspent outputs");
+
   return true;
 }
 
@@ -1543,6 +1689,7 @@ bool gen_wallet_decrypted_payload_items::generate(std::vector<test_event_entry>&
   REWIND_BLOCKS_N(events, blk_2r, blk_2, miner_acc, WALLET_DEFAULT_TX_SPENDABLE_AGE);
 
   MAKE_TX_EXTRA_ATTACH_FEE(events, tx_1, alice_acc, miner_acc, MK_TEST_COINS(100), TESTS_DEFAULT_FEE, blk_2r, std::vector<currency::payload_items_v>({ a_tx_comment }), std::vector<currency::payload_items_v>({ a_tx_payer, a_tx_message }));
+  //LOG_PRINT_L0("tx_1: " << get_transaction_hash(tx_1) << ENDL << obj_to_json_str(tx_1) << ENDL);
   MAKE_NEXT_BLOCK(events, blk_3, blk_2r, miner_acc); // don't put tx_1 into this block, the block is only necessary to trigger tx_pool scan on in wallet2::refresh()
 
   // Spend tx was not sent via Alice wallet instance, so wallet can't obtain destination address and pass it to callback (although, it decrypts attachments & extra)
@@ -1621,9 +1768,10 @@ void gen_wallet_decrypted_payload_items::on_transfer2(const tools::wallet_public
     std::string remote_addresses;
     for (auto it : wti.remote_addresses)
       remote_addresses += remote_addresses.empty() ? it : (", " + it);
-    CHECK_AND_ASSERT_THROW_MES(wti.comment == m_comment_to_be_checked &&
-      ((m_address_to_be_checked.empty() && wti.remote_addresses.empty()) || std::count(wti.remote_addresses.begin(), wti.remote_addresses.end(), m_address_to_be_checked) == 1),
-      "Wrongs wti received: comment: " << wti.comment << " remote addr: " << remote_addresses << std::endl << "  EXPECTED: comment: " << m_comment_to_be_checked << " remote addr: " << m_address_to_be_checked);
+
+    CHECK_AND_ASSERT_THROW_MES(wti.comment == m_comment_to_be_checked, "Wrong wti comment for tx " << wti.tx_hash << ", got: '" << wti.comment << "', expected: '" << m_comment_to_be_checked << "'");
+    bool condition = ((m_address_to_be_checked.empty() && wti.remote_addresses.empty()) || std::count(wti.remote_addresses.begin(), wti.remote_addresses.end(), m_address_to_be_checked) == 1);
+    CHECK_AND_ASSERT_THROW_MES(condition, "Wrongs wti remote address for tx " << wti.tx_hash << ", remote addrs got: " << remote_addresses << std::endl << "  remote addr expected: " << m_address_to_be_checked);
   //}
   //catch (...) { LOG_ERROR("!!!!!!!\n!!!!!!!\n!!!!!!!!\n!!!!!!\n!!!!!!!!\n!!!!!!!\n"); }
 }
@@ -1659,7 +1807,7 @@ bool gen_wallet_alias_and_unconfirmed_txs::generate(std::vector<test_event_entry
   bool r = fill_tx_sources_and_destinations(events, blk_0r, miner_acc, null_account, get_alias_coast_from_fee(ai.m_alias, ALIAS_VERY_INITAL_COAST), TESTS_DEFAULT_FEE, 0, sources, destinations);
   CHECK_AND_ASSERT_MES(r, false, "fill_tx_sources_and_destinations failed");
   for(auto& d : destinations)
-    if (d.addr.back() == null_pub_addr)
+    if (boost::get<currency::account_public_address>(d.addr.back()) == null_pub_addr)
       d.flags |= tx_destination_entry_flags::tdef_explicit_native_asset_id | tx_destination_entry_flags::tdef_zero_amount_blinding_mask;
   transaction tx_alice_alias{};
   crypto::secret_key sk{};
@@ -3538,15 +3686,15 @@ bool wallet_sending_to_integrated_address::c1(currency::core& c, size_t ev_index
   miner_wlt->refresh();
 
   std::string payment_id = "super-payment-id-1948503537205028248";
-  std::string alice_integrated_address = get_account_address_and_payment_id_as_str(m_accounts[ALICE_ACC_IDX].get_public_address(), payment_id);
+  std::string alice_integrated_address = get_account_address_as_str(m_accounts[ALICE_ACC_IDX].get_public_address(), payment_id);
 
   bool callback_succeded = false;
   std::shared_ptr<wlt_lambda_on_transfer2_wrapper> l(new wlt_lambda_on_transfer2_wrapper(
     [&](const tools::wallet_public::wallet_transfer_info& wti, const std::list<tools::wallet_public::asset_balance_entry>& balances, uint64_t total_mined) -> bool {
-    LOG_PRINT_YELLOW("on_transfer: " << print_money_brief(wti.get_native_amount()) << " pid len: " << wti.payment_id.size() << " remote addr: " << (wti.remote_addresses.size() > 0 ? wti.remote_addresses[0] : ""), LOG_LEVEL_0);
-    if (wti.payment_id.empty())
+    LOG_PRINT_YELLOW("on_transfer: " << print_money_brief(wti.get_native_amount()) << " pid len: " << wti.tx_wide_payment_id.size() << " remote addr: " << (wti.remote_addresses.size() > 0 ? wti.remote_addresses[0] : ""), LOG_LEVEL_0);
+    if (wti.tx_wide_payment_id.empty())
       return true; // skip another outputs
-    CHECK_AND_ASSERT_MES(wti.payment_id == payment_id, false, "incorrect payment id");
+    CHECK_AND_ASSERT_MES(wti.tx_wide_payment_id == payment_id, false, "incorrect payment id");
     // below: tx_payer and tx_receiver are temporary disabled, @#@#TODO -- sowle
     //CHECK_AND_ASSERT_MES(wti.remote_addresses.size() == 1, false, "remote_addressed.size() = " << wti.remote_addresses.size());
     //CHECK_AND_ASSERT_MES(wti.remote_addresses[0] == alice_integrated_address, false, "incorrect remote address");
@@ -3811,7 +3959,7 @@ bool wallet_and_sweep_below::c1(currency::core& c, size_t ev_index, const std::v
   size_t outs_swept = 0;
   size_t amount_swept = 0;
   transaction tx{};
-  miner_wlt->sweep_below(10 /* <- decoys */, m_accounts[ALICE_ACC_IDX].get_public_address(), COIN + 1, payment_id_t(), TESTS_DEFAULT_FEE, outs_total, amount_total, outs_swept, amount_swept, &tx);
+  miner_wlt->sweep_below(native_coin_asset_id, 10 /* <- decoys */, m_accounts[ALICE_ACC_IDX].get_public_address(), COIN + 1, payment_id_t(), TESTS_DEFAULT_FEE, 0, 0, outs_total, amount_total, outs_swept, amount_swept, &tx);
 
   CHECK_AND_ASSERT_MES(amount_swept == amount_total, false, "amount_swept != amount_total");
   CHECK_AND_ASSERT_MES(amount_swept == COIN * (2 * CURRENCY_MINED_MONEY_UNLOCK_WINDOW), false, "amount_swept = " << amount_swept);

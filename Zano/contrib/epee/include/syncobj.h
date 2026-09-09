@@ -655,11 +655,7 @@ namespace epee
 #define DEADLOCK_FUNCTION_DEF __PRETTY_FUNCTION__ 
 #endif 
 
-#if defined(ALTBASE_RELEASE_BINARY)
-#define DEADLOCK_LOCATION "native"
-#else
 #define DEADLOCK_LOCATION __FILE__ ":" DEADLOCK_STRINGIFY(__LINE__)
-#endif
 
   /*
 

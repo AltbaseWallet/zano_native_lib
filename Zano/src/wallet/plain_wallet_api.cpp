@@ -185,9 +185,7 @@ namespace plain_wallet
 #ifdef ANDROID_BUILD
     epee::log_space::log_singletone::add_logger(new android_logger());
 #else
-    // Altbase uses stdout as a strict JSON IPC channel for the native core.
-    // Keep Zano logs in the file logger only so wallet background threads
-    // cannot corrupt Electron/native-core responses.
+    // Altbase keeps stdout reserved for JSON IPC; use the file logger below.
 #endif
 
     epee::log_space::log_singletone::add_logger(LOGGER_FILE, "plain_wallet.log", log_dir.c_str());
@@ -702,6 +700,7 @@ namespace plain_wallet
     PLAIN_WALLET_BEGIN_TRY_ENTRY();
     GET_INSTANCE_PTR(inst_ptr);
     inst_ptr->gwm.set_remote_node_url(url);
+    inst_ptr->m_common_daemon_proxy.set_connection_addr(url);
 
     LOG_PRINT_L0("[RESET URL] URL:" << url);
 

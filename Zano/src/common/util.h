@@ -20,7 +20,7 @@
 #include "p2p/p2p_protocol_defs.h"
 #include "ntp.h"
 
-#if defined(WIN32) && !defined(ALTBASE_RELEASE_BINARY)
+#if defined(WIN32) 
 #include <dbghelp.h>
 #endif
 
@@ -135,7 +135,6 @@ namespace tools
       return TRUE;
     }
 
-#if !defined(ALTBASE_RELEASE_BINARY)
     /************************************************************************/
     // This code borrowed from http://www.debuginfo.com/articles/effminidumps2.html 
     /************************************************************************/
@@ -253,13 +252,10 @@ namespace tools
     }
 
     static void GenerateCrashDump(EXCEPTION_POINTERS *pep = NULL);
-#endif
 
     static LONG WINAPI win_unhandled_exception_handler(_In_ struct _EXCEPTION_POINTERS *ep)
     {
-#if !defined(ALTBASE_RELEASE_BINARY)
       GenerateCrashDump(ep);
-#endif
       handle_fatal_signal(ep->ExceptionRecord->ExceptionCode, ep->ExceptionRecord->ExceptionAddress);
       return EXCEPTION_EXECUTE_HANDLER;
     }

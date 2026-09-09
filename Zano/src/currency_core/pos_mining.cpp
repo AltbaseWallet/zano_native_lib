@@ -5,42 +5,12 @@
 #include "currency_basic.h"
 #include "difficulty.h"
 #include "pos_mining.h"
-#ifndef MOBILE_WALLET_BUILD
 #include "wallet/wallet2.h"
 #include "crypto/zarcanum.h"
 #include "crypto_config.h"
-#endif
 
 namespace currency
 {
-#ifdef MOBILE_WALLET_BUILD
-  void pos_mining_context::init(const wide_difficulty_type& pos_diff, const stake_modifier_type& sm, bool is_zarcanum)
-  {
-    (void)is_zarcanum;
-    this->basic_diff = pos_diff;
-    this->sk.stake_modifier = sm;
-    this->stake_amount = 0;
-    this->zarcanum = false;
-  }
-
-  void pos_mining_context::prepare_entry(uint64_t stake_amount, const crypto::key_image& stake_out_ki, const crypto::public_key& stake_source_tx_pub_key, uint64_t stake_out_in_tx_index,
-    const crypto::scalar_t& stake_out_amount_blinding_mask, const crypto::secret_key& view_secret)
-  {
-    (void)stake_amount;
-    (void)stake_out_ki;
-    (void)stake_source_tx_pub_key;
-    (void)stake_out_in_tx_index;
-    (void)stake_out_amount_blinding_mask;
-    (void)view_secret;
-    this->stake_amount = 0;
-  }
-
-  bool pos_mining_context::do_iteration(uint64_t ts)
-  {
-    (void)ts;
-    return false;
-  }
-#else
   void pos_mining_context::init(const wide_difficulty_type& pos_diff, const stake_modifier_type& sm, bool is_zarcanum)
   {
     this->basic_diff = pos_diff;
@@ -133,6 +103,5 @@ namespace currency
 
     return found;
   }
-#endif
 
 }; // namespace currency
